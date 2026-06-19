@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Pipeline Simulator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .subtitle {
+    text-align: center;
+    font-size: 0.8rem;
+    color: #64748b;
+    margin-bottom: 24px;
+  }
+
+  .pipeline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0;
+    margin-bottom: 28px;
+  }
+
+  .pipe-step {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .step-btn {
+    background: #1e2330;
+    border: 1.5px solid #2d3550;
+    color: #64748b;
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .step-btn.active {
+    background: #6366f1;
+    border-color: #6366f1;
+    color: #fff;
+    box-shadow: 0 0 16px rgba(99,102,241,0.4);
+  }
+
+  .step-btn.done {
+    background: #1e3a2f;
+    border-color: #22c55e;
+    color: #22c55e;
+  }
+
+  .pipe-arrow {
+    color: #2d3550;
+    font-size: 1rem;
+    padding: 0 4px;
+    user-select: none;
+  }
+
+  .stage-card {
+    background: #1a1f2e;
+    border: 1px solid #252d40;
+    border-radius: 14px;
+    padding: 24px;
+    max-width: 860px;
+    margin: 0 auto;
+    min-height: 480px;
+  }
+
+  .stage-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .stage-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+
+  .stage-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+
+  .stage-desc {
+    font-size: 0.78rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  .control-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  textarea, input[type=text] {
+    background: #0f1117;
+    border: 1px solid #2d3550;
+    border-radius: 8px;
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    padding: 10px 14px;
+    width: 100%;
+    resize: vertical;
+    font-family: inherit;
+    line-height: 1.5;
+  }
+
+  textarea:focus, input[type=text]:focus {
+    outline: none;
+    border-color: #6366f1;
+  }
+
+  select {
+    background: #0f1117;
+    border: 1px solid #2d3550;
+    border-radius: 8px;
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+
+  .btn {
+    background: #6366f1;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 9px 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: #5558e3; }
+
+  .btn.secondary {
+    background: #1e2330;
+    border: 1px solid #2d3550;
+    color: #94a3b8;
+  }
+
+  .btn.secondary:hover { border-color: #6366f1; color: #6366f1; }
+  .btn.success { background: #16a34a; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .output-box {
+    background: #0f1117;
+    border: 1px solid #252d40;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    color: #94a3b8;
+    min-height: 80px;
+    margin-top: 12px;
+  }
+
+  .chunk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .chunk-card {
+    background: #0f1117;
+    border: 1px solid #252d40;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    line-height: 1.5;
+    position: relative;
+    transition: border-color 0.3s;
+  }
+
+  .chunk-card.highlighted {
+    border-color: #6366f1;
+    box-shadow: 0 0 12px rgba(99,102,241,0.25);
+  }
+
+  .chunk-card .chunk-id {
+    font-size: 0.65rem;
+    color: #6366f1;
+    font-weight: 700;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .chunk-card .sim-score {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #6366f1;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .vector-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 0.75rem;
+  }
+
+  .vector-label {
+    width: 80px;
+    color: #64748b;
+    font-size: 0.7rem;
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .vector-bars {
+    display: flex;
+    gap: 2px;
+    flex: 1;
+  }
+
+  .vbar {
+    height: 20px;
+    border-radius: 2px;
+    transition: all 0.6s ease;
+    min-width: 3px;
+  }
+
+  .sim-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 0.78rem;
+  }
+
+  .sim-label {
+    width: 120px;
+    color: #94a3b8;
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sim-bar-wrap {
+    flex: 1;
+    background: #1e2330;
+    border-radius: 4px;
+    height: 18px;
+    overflow: hidden;
+  }
+
+  .sim-bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.8s ease;
+    display: flex;
+    align-items: center;
+    padding-left: 6px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .prompt-section {
+    background: #0f1117;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+
+  .prompt-section .label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+
+  .context-section { border-left: 3px solid #22c55e; }
+  .question-section { border-left: 3px solid #6366f1; }
+  .answer-section   { border-left: 3px solid #f59e0b; }
+
+  .context-section .label { color: #22c55e; }
+  .question-section .label { color: #6366f1; }
+  .answer-section .label  { color: #f59e0b; }
+
+  .context-section p  { color: #86efac; }
+  .question-section p { color: #a5b4fc; }
+  .answer-section p   { color: #fcd34d; }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  .cursor { animation: blink 0.8s infinite; }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  .badge-blue   { background: #1e3a8a; color: #93c5fd; }
+  .badge-green  { background: #14532d; color: #86efac; }
+  .badge-purple { background: #3b0764; color: #d8b4fe; }
+  .badge-yellow { background: #78350f; color: #fcd34d; }
+
+  .nav-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #252d40;
+  }
+
+  .step-counter {
+    font-size: 0.75rem;
+    color: #475569;
+  }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation: fadeIn 0.35s ease forwards; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .processing { animation: pulse 1s infinite; color: #6366f1; }
+
+  .callout {
+    background: #1a1f2e;
+    border: 1px solid #252d40;
+    border-left: 3px solid #6366f1;
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    font-size: 0.76rem;
+    color: #94a3b8;
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+
+  .callout strong { color: #a5b4fc; }
+
+  .db-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.73rem;
+    margin-top: 12px;
+  }
+
+  .db-table th {
+    background: #1e2330;
+    color: #64748b;
+    font-weight: 600;
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .db-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #1e2330;
+    color: #94a3b8;
+    vertical-align: top;
+  }
+
+  .db-table tr:last-child td { border-bottom: none; }
+  .db-table tr.highlight-row td { background: #1e2a1e; color: #86efac; }
+
+  .vec-mini {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+  }
+
+  .vec-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 1px;
+  }
+
+  .scroll-area { max-height: 320px; overflow-y: auto; }
+  .scroll-area::-webkit-scrollbar { width: 4px; }
+  .scroll-area::-webkit-scrollbar-track { background: #0f1117; }
+  .scroll-area::-webkit-scrollbar-thumb { background: #2d3550; border-radius: 2px; }
+
+  .sr-only {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+</style>
+</head>
+<body>
+
+<h2 class="sr-only">RAG (Retrieval-Augmented Generation) Interactive Simulator — step through all 8 stages of the RAG pipeline</h2>
+
+<h1>&#9889; RAG Pipeline Simulator</h1>
+<p class="subtitle">Step through every stage of Retrieval-Augmented Generation interactively</p>
+
+<div class="pipeline" id="pipelineNav"></div>
+<div class="stage-card" id="stageCard"></div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+const state = {
+  currentStep: 0,
+  completedSteps: new Set(),
+  document: `Company Leave Policy
+
+Employees are entitled to 20 paid vacation days per calendar year. Unused leave up to 5 days may be carried forward to the next year.
+
+Sick leave is provided at 10 days per year and does not carry forward. Medical certificates are required for absences exceeding 2 consecutive days.
+
+Remote work is permitted up to 3 days per week for eligible employees. Approval from the direct manager is required before the arrangement begins.
+
+Travel reimbursement is capped at $1,500 per trip. Receipts must be submitted within 14 days of return. Business class is only permitted for flights exceeding 8 hours.`,
+  chunkSize: 150,
+  chunks: [],
+  embeddings: [],
+  query: 'How many vacation days do employees get?',
+  topK: 3,
+  retrievedChunks: [],
+  answer: '',
+};
+
+// ─── Stage Definitions ────────────────────────────────────────────────────────
+const stages = [
+  { id: 0, icon: '📥', label: 'Ingest',   color: '#6366f1', render: renderIngest   },
+  { id: 1, icon: '✂️',  label: 'Chunk',    color: '#8b5cf6', render: renderChunk    },
+  { id: 2, icon: '🔢', label: 'Embed',    color: '#ec4899', render: renderEmbed    },
+  { id: 3, icon: '🗄️', label: 'VectorDB', color: '#14b8a6', render: renderVectorDB },
+  { id: 4, icon: '🔍', label: 'Query',    color: '#f59e0b', render: renderQuery    },
+  { id: 5, icon: '📐', label: 'Retrieve', color: '#22c55e', render: renderRetrieve },
+  { id: 6, icon: '📝', label: 'Context',  color: '#3b82f6', render: renderContext  },
+  { id: 7, icon: '🤖', label: 'Generate', color: '#f97316', render: renderGenerate },
+];
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function chunkText(text, size) {
+  const words = text.split(/\s+/);
+  const chunks = [];
+  let current = [];
+  for (const w of words) {
+    current.push(w);
+    if (current.join(' ').length >= size) {
+      chunks.push(current.join(' '));
+      current = [];
+    }
+  }
+  if (current.length) chunks.push(current.join(' '));
+  return chunks;
+}
+
+function seededRand(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff;
+  };
+}
+
+function fakeEmbedding(text, dims = 24) {
+  const rand = seededRand(text.split('').reduce((a, c) => a + c.charCodeAt(0), 0));
+  return Array.from({ length: dims }, () => (rand() * 2 - 1));
+}
+
+function cosineSim(a, b) {
+  const dot = a.reduce((s, v, i) => s + v * b[i], 0);
+  const ma  = Math.sqrt(a.reduce((s, v) => s + v * v, 0));
+  const mb  = Math.sqrt(b.reduce((s, v) => s + v * v, 0));
+  return dot / (ma * mb);
+}
+
+function vecMini(emb) {
+  return emb.slice(0, 8).map(v => {
+    const abs = Math.abs(v);
+    const h   = Math.round(abs * 18) + 4;
+    const col = v > 0 ? '#6366f1' : '#ec4899';
+    return `<span class="vec-dot" style="background:${col};height:${h}px;width:9px;display:inline-block;border-radius:1px;vertical-align:middle"></span>`;
+  }).join('');
+}
+
+// ─── Shared UI ────────────────────────────────────────────────────────────────
+function setStage(html) {
+  const card = document.getElementById('stageCard');
+  card.innerHTML = html;
+  card.classList.remove('fade-in');
+  void card.offsetWidth;
+  card.classList.add('fade-in');
+}
+
+function navFooter(step) {
+  return `
+    <div class="nav-footer">
+      <button class="btn secondary" onclick="goTo(${step - 1})" ${step === 0 ? 'disabled' : ''}>← Back</button>
+      <span class="step-counter">Step ${step + 1} of ${stages.length}</span>
+      <button class="btn" onclick="goTo(${step + 1})" ${step === stages.length - 1 ? 'disabled' : ''}>Next →</button>
+    </div>`;
+}
+
+const stageDescriptions = [
+  'Load raw documents into the pipeline',
+  'Split documents into manageable chunks',
+  'Convert text chunks into numerical vectors',
+  'Store vectors in the vector database',
+  'Embed the user query for search',
+  'Find the most similar chunks via cosine similarity',
+  'Assemble retrieved chunks + query into a prompt',
+  'LLM generates a grounded answer from context',
+];
+
+function stageHeader(step) {
+  const s = stages[step];
+  return `
+    <div class="stage-header">
+      <div class="stage-icon" style="background:${s.color}22;font-size:1.3rem">${s.icon}</div>
+      <div>
+        <div class="stage-title">${s.label}</div>
+        <div class="stage-desc">${stageDescriptions[step]}</div>
+      </div>
+      ${state.completedSteps.has(step) ? '<span class="badge badge-green" style="margin-left:auto">✓ Complete</span>' : ''}
+    </div>`;
+}
+
+// ─── Stage 0: Ingest ──────────────────────────────────────────────────────────
+function renderIngest(step) {
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>What happens here:</strong> Raw documents (PDFs, Word files, web pages, databases) are loaded
+      into the pipeline. The text is extracted and prepared for processing.
+    </div>
+    <label style="font-size:0.75rem;color:#64748b;display:block;margin-bottom:6px">📄 Source Document</label>
+    <textarea id="docInput" rows="10">${state.document}</textarea>
+    <div class="control-row" style="margin-top:12px">
+      <select id="docType">
+        <option>📄 Plain Text</option>
+        <option>📕 PDF (simulated)</option>
+        <option>🌐 Web Page (simulated)</option>
+      </select>
+      <button class="btn" onclick="ingestDoc()">Ingest Document →</button>
+    </div>
+    <div id="ingestOut"></div>
+    ${navFooter(step)}
+  `);
+}
+
+function ingestDoc() {
+  state.document = document.getElementById('docInput').value.trim();
+  if (!state.document) return;
+  state.completedSteps.add(0);
+  const wordCount = state.document.split(/\s+/).length;
+  const charCount = state.document.length;
+  document.getElementById('ingestOut').innerHTML = `
+    <div class="output-box fade-in">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
+        <div><span class="badge badge-blue">Words</span> <strong style="color:#fff">${wordCount}</strong></div>
+        <div><span class="badge badge-green">Chars</span> <strong style="color:#fff">${charCount}</strong></div>
+        <div><span class="badge badge-purple">Type</span> <strong style="color:#fff">Plain Text</strong></div>
+      </div>
+      <div style="color:#22c55e;font-size:0.78rem">✅ Document successfully ingested and ready for chunking.</div>
+    </div>`;
+  updatePipeline();
+}
+
+// ─── Stage 1: Chunk ───────────────────────────────────────────────────────────
+function renderChunk(step) {
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>Why chunking?</strong> LLMs have token limits. Large documents must be split into chunks
+      so each piece fits in the context window and can be independently retrieved.
+    </div>
+    <div class="control-row">
+      <div style="flex:1">
+        <label style="font-size:0.72rem;color:#64748b;display:block;margin-bottom:4px">Chunk Size (chars)</label>
+        <input type="range" id="chunkSize" min="80" max="400" value="${state.chunkSize}"
+               style="width:100%;accent-color:#6366f1"
+               oninput="document.getElementById('chunkVal').textContent=this.value">
+        <span style="font-size:0.72rem;color:#64748b">
+          Current: <strong id="chunkVal" style="color:#a5b4fc">${state.chunkSize}</strong> chars
+        </span>
+      </div>
+      <div style="flex:1">
+        <label style="font-size:0.72rem;color:#64748b;display:block;margin-bottom:4px">Strategy</label>
+        <select id="chunkStrategy" style="width:100%">
+          <option>Fixed-size</option>
+          <option>Sentence boundaries</option>
+          <option>Paragraph boundaries</option>
+        </select>
+      </div>
+      <button class="btn" style="align-self:flex-end" onclick="doChunk()">Chunk It →</button>
+    </div>
+    <div id="chunkOut"></div>
+    ${navFooter(step)}
+  `);
+}
+
+function doChunk() {
+  state.chunkSize = parseInt(document.getElementById('chunkSize').value);
+  state.chunks    = chunkText(state.document, state.chunkSize);
+  state.completedSteps.add(1);
+  document.getElementById('chunkOut').innerHTML = `
+    <div class="fade-in">
+      <div style="display:flex;align-items:center;gap:10px;margin:12px 0 8px">
+        <span class="badge badge-blue">${state.chunks.length} chunks</span>
+        <span style="font-size:0.72rem;color:#64748b">≈ ${state.chunkSize} chars each</span>
+      </div>
+      <div class="chunk-grid scroll-area" style="max-height:260px">
+        ${state.chunks.map((c, i) => `
+          <div class="chunk-card">
+            <div class="chunk-id">Chunk ${i + 1}</div>
+            <div>${c.substring(0, 120)}${c.length > 120 ? '…' : ''}</div>
+            <div style="margin-top:6px;font-size:0.65rem;color:#475569">${c.length} chars</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  updatePipeline();
+}
+
+// ─── Stage 2: Embed ───────────────────────────────────────────────────────────
+function renderEmbed(step) {
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>What is an embedding?</strong> Each chunk is converted into a high-dimensional numerical
+      vector by a model (e.g., <em>text-embedding-3-small</em>). Similar texts produce vectors that
+      are geometrically close.
+    </div>
+    ${state.chunks.length === 0
+      ? '<div class="output-box" style="color:#ef4444">⚠️ Please complete the Chunking step first.</div>'
+      : `<button class="btn" onclick="doEmbed()" id="embedBtn">Generate Embeddings →</button>
+         <div id="embedOut" style="margin-top:14px"></div>`}
+    ${navFooter(step)}
+  `);
+}
+
+function doEmbed() {
+  document.getElementById('embedBtn').disabled    = true;
+  document.getElementById('embedBtn').textContent = 'Generating…';
+  state.embeddings = state.chunks.map(c => fakeEmbedding(c));
+  state.completedSteps.add(2);
+  setTimeout(() => {
+    document.getElementById('embedOut').innerHTML = `
+      <div class="fade-in">
+        <div style="font-size:0.72rem;color:#64748b;margin-bottom:10px">
+          Each bar represents one dimension of the embedding vector
+          <span class="badge badge-purple">dims=24</span>
+        </div>
+        <div class="scroll-area" style="max-height:280px">
+          ${state.embeddings.map((emb, i) => `
+            <div class="vector-row">
+              <div class="vector-label">Chunk ${i + 1}</div>
+              <div class="vector-bars">
+                ${emb.map(v => {
+                  const abs = Math.abs(v);
+                  const h   = Math.round(abs * 22) + 4;
+                  return `<div class="vbar" style="width:${Math.round(abs * 10) + 3}px;height:${h}px;background:${v > 0 ? '#6366f1' : '#ec4899'};opacity:0.8"></div>`;
+                }).join('')}
+              </div>
+              <div style="font-size:0.65rem;color:#475569;width:90px;text-align:right">
+                [${emb.slice(0, 3).map(v => v.toFixed(2)).join(', ')}…]
+              </div>
+            </div>`).join('')}
+        </div>
+        <div class="output-box" style="margin-top:10px;color:#22c55e">
+          ✅ ${state.chunks.length} embeddings generated. Model: <em>text-embedding-3-small (simulated)</em>
+        </div>
+      </div>`;
+    updatePipeline();
+  }, 600);
+}
+
+// ─── Stage 3: VectorDB ───────────────────────────────────────────────────────
+function renderVectorDB(step) {
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>Vector Database:</strong> Embeddings are stored alongside the original text and metadata.
+      At query time, the DB performs fast Approximate Nearest Neighbor (ANN) search to find similar vectors.
+    </div>
+    ${state.embeddings.length === 0
+      ? '<div class="output-box" style="color:#ef4444">⚠️ Please complete the Embedding step first.</div>'
+      : `<button class="btn" onclick="doVectorDB()" id="vdbBtn">Store in Vector DB →</button>
+         <div id="vdbOut"></div>`}
+    ${navFooter(step)}
+  `);
+}
+
+function doVectorDB() {
+  document.getElementById('vdbBtn').disabled = true;
+  state.completedSteps.add(3);
+  document.getElementById('vdbOut').innerHTML = `
+    <div class="fade-in" style="margin-top:14px">
+      <div style="display:flex;gap:10px;margin-bottom:10px;align-items:center">
+        <span class="badge badge-green">Qdrant (simulated)</span>
+        <span class="badge badge-blue">${state.chunks.length} records</span>
+        <span class="badge badge-purple">dim=24</span>
+      </div>
+      <div class="scroll-area" style="max-height:300px">
+        <table class="db-table">
+          <thead>
+            <tr><th>ID</th><th>Text Preview</th><th>Vector</th><th>Source</th></tr>
+          </thead>
+          <tbody>
+            ${state.chunks.map((c, i) => `
+              <tr>
+                <td style="color:#6366f1;font-weight:700">chunk_${i + 1}</td>
+                <td>${c.substring(0, 60)}…</td>
+                <td><div class="vec-mini">${vecMini(state.embeddings[i])}</div></td>
+                <td style="color:#475569;font-size:0.68rem">doc.txt / p${i + 1}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="output-box" style="margin-top:10px;color:#22c55e">
+        ✅ Vector database populated. ANN index (HNSW) built and ready for queries.
+      </div>
+    </div>`;
+  updatePipeline();
+}
+
+// ─── Stage 4: Query ───────────────────────────────────────────────────────────
+function renderQuery(step) {
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>Query embedding:</strong> The user's question is converted to a vector using the
+      <em>same</em> embedding model used for documents. This allows semantic comparison in vector space.
+    </div>
+    <label style="font-size:0.75rem;color:#64748b;display:block;margin-bottom:6px">🔍 Enter your question</label>
+    <input type="text" id="queryInput" value="${state.query}"
+           placeholder="e.g. How many vacation days do I get?">
+    <div class="control-row" style="margin-top:10px">
+      <select id="topKSel">
+        <option value="1">Top 1</option>
+        <option value="2">Top 2</option>
+        <option value="3" selected>Top 3</option>
+        <option value="4">Top 4</option>
+        <option value="5">Top 5</option>
+      </select>
+      <button class="btn" onclick="doQuery()">Embed Query →</button>
+    </div>
+    <div id="queryOut"></div>
+    ${navFooter(step)}
+  `);
+}
+
+function doQuery() {
+  state.query = document.getElementById('queryInput').value.trim();
+  state.topK  = parseInt(document.getElementById('topKSel').value);
+  if (!state.query) return;
+  const qEmb = fakeEmbedding(state.query);
+  state.queryEmbedding = qEmb;
+  state.completedSteps.add(4);
+  document.getElementById('queryOut').innerHTML = `
+    <div class="fade-in output-box" style="margin-top:14px">
+      <div style="margin-bottom:10px">
+        <span class="badge badge-yellow">Query</span>
+        <span style="color:#fcd34d;margin-left:8px;font-style:italic">"${state.query}"</span>
+      </div>
+      <div class="vector-row">
+        <div class="vector-label" style="width:100px">Query Vector</div>
+        <div class="vector-bars">
+          ${qEmb.map(v => {
+            const abs = Math.abs(v);
+            const h   = Math.round(abs * 22) + 4;
+            return `<div class="vbar" style="width:${Math.round(abs * 10) + 3}px;height:${h}px;background:${v > 0 ? '#f59e0b' : '#ef4444'};opacity:0.85"></div>`;
+          }).join('')}
+        </div>
+      </div>
+      <div style="font-size:0.72rem;color:#475569;margin-top:8px">
+        Query vector: [${qEmb.slice(0, 5).map(v => v.toFixed(3)).join(', ')}…] (${qEmb.length} dims)
+      </div>
+      <div style="color:#22c55e;margin-top:8px;font-size:0.78rem">
+        ✅ Query embedded. Ready for similarity search.
+      </div>
+    </div>`;
+  updatePipeline();
+}
+
+// ─── Stage 5: Retrieve ───────────────────────────────────────────────────────
+function renderRetrieve(step) {
+  if (!state.chunks.length || !state.queryEmbedding) {
+    setStage(`
+      ${stageHeader(step)}
+      <div class="output-box" style="color:#ef4444">⚠️ Please complete steps 1–5 first (Ingest → Query).</div>
+      ${navFooter(step)}
+    `);
+    return;
+  }
+
+  const sims = state.chunks.map((c, i) => ({
+    idx:   i,
+    text:  c,
+    score: Math.max(0, cosineSim(state.embeddings[i], state.queryEmbedding)),
+  })).sort((a, b) => b.score - a.score);
+
+  state.retrievedChunks = sims.slice(0, state.topK);
+  state.completedSteps.add(5);
+
+  const maxScore = sims[0].score;
+
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>Cosine Similarity:</strong> Measures the angle between vectors. Score of 1 = identical
+      direction, 0 = orthogonal. The top-${state.topK} chunks are selected.
+    </div>
+    <div style="margin-bottom:14px">
+      <div style="font-size:0.72rem;color:#64748b;margin-bottom:10px">
+        Similarity scores for all ${state.chunks.length} chunks:
+      </div>
+      <div class="scroll-area" style="max-height:280px">
+        ${sims.map((s, rank) => `
+          <div class="sim-row">
+            <div style="width:18px;color:${rank < state.topK ? '#22c55e' : '#475569'};font-weight:700;font-size:0.7rem;flex-shrink:0">
+              ${rank < state.topK ? '✓' : '·'}
+            </div>
+            <div class="sim-label">Chunk ${s.idx + 1}: ${s.text.substring(0, 35)}…</div>
+            <div class="sim-bar-wrap">
+              <div class="sim-bar" style="width:${Math.round((s.score / maxScore) * 100)}%;background:${rank < state.topK ? '#22c55e' : '#334155'}">
+                ${s.score.toFixed(3)}
+              </div>
+            </div>
+            ${rank < state.topK ? `<span class="badge badge-green">Top ${rank + 1}</span>` : ''}
+          </div>`).join('')}
+      </div>
+    </div>
+    ${navFooter(step)}
+  `);
+  updatePipeline();
+}
+
+// ─── Stage 6: Context ────────────────────────────────────────────────────────
+function renderContext(step) {
+  if (!state.retrievedChunks.length) {
+    setStage(`
+      ${stageHeader(step)}
+      <div class="output-box" style="color:#ef4444">⚠️ Please complete the Retrieve step first.</div>
+      ${navFooter(step)}
+    `);
+    return;
+  }
+  state.completedSteps.add(6);
+
+  const contextText = state.retrievedChunks.map((c, i) => `[${i + 1}] ${c.text}`).join('\n\n');
+
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>Prompt engineering:</strong> The retrieved chunks are assembled into a structured prompt.
+      The LLM is instructed to answer <em>only</em> from the provided context, reducing hallucinations.
+    </div>
+    <div style="font-size:0.72rem;color:#64748b;margin-bottom:10px">Assembled prompt sent to the LLM:</div>
+    <div class="prompt-section context-section">
+      <div class="label">📄 Retrieved Context (top ${state.topK})</div>
+      ${state.retrievedChunks.map((c, i) =>
+        `<p>[${i + 1}] ${c.text.substring(0, 150)}${c.text.length > 150 ? '…' : ''}</p>`
+      ).join('<br>')}
+    </div>
+    <div class="prompt-section question-section" style="margin-top:10px">
+      <div class="label">❓ User Question</div>
+      <p>${state.query}</p>
+    </div>
+    <div class="prompt-section" style="background:#0f1117;border:1px solid #252d40;border-left:3px solid #475569;border-radius:0 8px 8px 0;padding:10px 14px;margin-top:10px;font-size:0.75rem;color:#475569">
+      <div class="label" style="color:#475569">System Instruction</div>
+      <p style="color:#475569">Answer only from the provided context. If the answer is not in the context, say "I don't know." Do not make up information.</p>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <span class="badge badge-blue">~${Math.floor(contextText.length / 4)} tokens</span>
+      <span class="badge badge-green">${state.topK} chunks injected</span>
+      <span class="badge badge-yellow">Grounded prompt ✓</span>
+    </div>
+    ${navFooter(step)}
+  `);
+  updatePipeline();
+}
+
+// ─── Stage 7: Generate ───────────────────────────────────────────────────────
+function renderGenerate(step) {
+  if (!state.completedSteps.has(6)) {
+    setStage(`
+      ${stageHeader(step)}
+      <div class="output-box" style="color:#ef4444">⚠️ Please complete the Context Assembly step first.</div>
+      ${navFooter(step)}
+    `);
+    return;
+  }
+
+  setStage(`
+    ${stageHeader(step)}
+    <div class="callout">
+      <strong>LLM Generation:</strong> The model reads the prompt (context + question) and generates a
+      grounded answer. Because the answer is based on retrieved context, hallucination risk is greatly reduced.
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      <select id="modelSel">
+        <option>claude-sonnet-4-6</option>
+        <option>gpt-4o</option>
+        <option>gemini-1.5-pro</option>
+      </select>
+      <select id="tempSel">
+        <option value="0.1">Temp: 0.1 (Precise)</option>
+        <option value="0.5">Temp: 0.5 (Balanced)</option>
+        <option value="0.9">Temp: 0.9 (Creative)</option>
+      </select>
+      <button class="btn" onclick="doGenerate()" id="genBtn">Generate Answer 🤖</button>
+    </div>
+    <div class="prompt-section context-section" style="margin-bottom:8px">
+      <div class="label">Context fed to LLM</div>
+      ${state.retrievedChunks.map((c, i) =>
+        `<p style="font-size:0.72rem;margin-bottom:4px">[${i + 1}] ${c.text.substring(0, 100)}…</p>`
+      ).join('')}
+    </div>
+    <div class="prompt-section question-section" style="margin-bottom:8px">
+      <div class="label">Question</div>
+      <p style="font-size:0.72rem">${state.query}</p>
+    </div>
+    <div id="genOut"></div>
+    ${navFooter(step)}
+  `);
+}
+
+const fakeAnswers = {
+  default: "Based on the provided context, employees are entitled to **20 paid vacation days** per calendar year. Additionally, unused leave of up to 5 days may be carried forward to the following year.",
+  sick:    "According to the document, employees receive **10 sick days** per year. Medical certificates are required for absences exceeding 2 consecutive days. Sick leave does not carry forward.",
+  travel:  "The travel reimbursement cap is **$1,500 per trip**. Receipts must be submitted within 14 days of return. Business class is permitted only for flights exceeding 8 hours.",
+  remote:  "Eligible employees may work remotely **up to 3 days per week**. Prior approval from the direct manager is required before the arrangement begins.",
+};
+
+function doGenerate() {
+  const btn = document.getElementById('genBtn');
+  btn.disabled    = true;
+  btn.textContent = 'Generating…';
+
+  const q = state.query.toLowerCase();
+  let answerKey = 'default';
+  if (q.includes('sick'))                       answerKey = 'sick';
+  else if (q.includes('travel') || q.includes('reimburse')) answerKey = 'travel';
+  else if (q.includes('remote') || q.includes('work from')) answerKey = 'remote';
+
+  const answer = fakeAnswers[answerKey];
+  state.answer = answer;
+  state.completedSteps.add(7);
+
+  const outEl = document.getElementById('genOut');
+  outEl.innerHTML = `
+    <div class="prompt-section answer-section fade-in" style="margin-top:0">
+      <div class="label">🤖 LLM Answer</div>
+      <p id="typedAnswer"></p>
+      <div id="genMeta" style="display:none;margin-top:10px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="badge badge-yellow">Grounded ✓</span>
+          <span class="badge badge-green">No hallucination</span>
+          <span class="badge badge-blue">~${Math.floor(answer.length / 4)} tokens</span>
+        </div>
+        <div style="margin-top:10px;padding:10px;background:#0f1117;border-radius:6px;font-size:0.72rem;color:#64748b">
+          <strong style="color:#94a3b8">Sources used:</strong>
+          ${state.retrievedChunks.map(c =>
+            `<div>• Chunk ${c.idx + 1} (score: ${c.score.toFixed(3)}): ${c.text.substring(0, 60)}…</div>`
+          ).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  let i = 0;
+  const typed    = document.getElementById('typedAnswer');
+  const interval = setInterval(() => {
+    typed.innerHTML = answer.substring(0, i)
+      .replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fcd34d">$1</strong>')
+      + '<span class="cursor">|</span>';
+    i += 3;
+    if (i > answer.length) {
+      clearInterval(interval);
+      typed.innerHTML = answer.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fcd34d">$1</strong>');
+      document.getElementById('genMeta').style.display = 'block';
+      btn.textContent = '✓ Done';
+    }
+  }, 25);
+
+  updatePipeline();
+}
+
+// ─── Navigation ───────────────────────────────────────────────────────────────
+function goTo(idx) {
+  if (idx < 0 || idx >= stages.length) return;
+  state.currentStep = idx;
+  stages[idx].render(idx);
+  updatePipeline();
+}
+
+function updatePipeline() {
+  const nav = document.getElementById('pipelineNav');
+  nav.innerHTML = stages.map((s, i) => `
+    <div class="pipe-step">
+      <button
+        class="step-btn ${i === state.currentStep ? 'active' : ''} ${state.completedSteps.has(i) && i !== state.currentStep ? 'done' : ''}"
+        onclick="goTo(${i})">
+        ${s.icon} ${s.label}
+      </button>
+      ${i < stages.length - 1 ? '<span class="pipe-arrow">›</span>' : ''}
+    </div>`).join('');
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+updatePipeline();
+goTo(0);
+</script>
+</body>
+</html>
